@@ -142,13 +142,16 @@ def build_membership_proof(doc, chain, data_bound, data_hash, verify_flags=""):
     # Scan every entry for exclusions (including if the fork entry is the last entry)
     for k, entry in enumerate(chain):
         control = entry.get("control", {})
-        exclude_ranges = control.get("exclude", {}).get("wikipedia", [])
+        exclude_ranges = (control.get("exclude") or {}).get("wikipedia") or []
         for ex_start, ex_len in exclude_ranges:
-            if (
-                not is_excluded
-                and ex_start <= target_start
-                and (ex_start + ex_len) >= target_end
-            ):
+            if is_excluded or ex_len <= 0:
+                continue
+            covered = (
+                ex_start <= target_start < (ex_start + ex_len)
+                if target_count == 0
+                else ex_start <= target_start and (ex_start + ex_len) >= target_end
+            )
+            if covered:
                 # An exclusion only shows the run never saw the article if it was in force
                 # before the run reached it. `fork` refuses a document trained before the
                 # fork and `verify` checks every excluded range starts at or after the fork

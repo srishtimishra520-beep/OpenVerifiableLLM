@@ -536,6 +536,78 @@ class TestMembershipProof(unittest.TestCase):
         self.assertEqual(proof_obj["article"]["targets"]["count"], 0)
         self.assertEqual(proof_obj["article"]["targets"]["end"], 0)
 
+    def test_zero_target_doc_adjacent_to_excluded_range_is_not_excluded(self):
+        fork_chain = [
+            self.chain[0],
+            {
+                "index": 1,
+                "kind": "fork",
+                "control": {
+                    "phase": "wikipedia",
+                    "cursor": 0,
+                    "exclude": {"wikipedia": [[0, 9037]]},
+                },
+                "state": "state_fork",
+                "previous": "prev_hash_1",
+            },
+        ]
+        adjacent = {
+            "identity": [
+                "859cf6cc1d13007d165025247cacaf463ff8a4ad700b19e476f7626e24169116",
+                "39",
+                "1368916291",
+            ],
+            "target_start": 9037,
+            "targets": 0,
+        }
+        proof_adj = mp.build_membership_proof(adjacent, fork_chain, True, self.stream_hash)
+        self.assertEqual(proof_adj["membership_status"], "unreached")
+        self.assertNotIn("exclusion_proof", proof_adj)
+
+        inside = {**adjacent, "target_start": 0}
+        proof_inside = mp.build_membership_proof(inside, fork_chain, True, self.stream_hash)
+        self.assertEqual(proof_inside["membership_status"], "excluded")
+        self.assertEqual(proof_inside["exclusion_proof"]["excluded_range"], [0, 9037])
+
+    def test_null_or_empty_exclusion_does_not_crash_or_exclude(self):
+        chain = [
+            self.chain[0],
+            {
+                "index": 1,
+                "kind": "progress",
+                "control": {
+                    "phase": "wikipedia",
+                    "cursor": 0,
+                    "exclude": None,
+                },
+                "state": "state_1",
+                "previous": "prev_hash_1",
+            },
+            {
+                "index": 2,
+                "kind": "fork",
+                "control": {
+                    "phase": "wikipedia",
+                    "cursor": 0,
+                    "exclude": {"wikipedia": [[0, 0]]},
+                },
+                "state": "state_2",
+                "previous": "prev_hash_2",
+            },
+        ]
+        doc = {
+            "identity": [
+                "859cf6cc1d13007d165025247cacaf463ff8a4ad700b19e476f7626e24169116",
+                "12",
+                "1372193622",
+            ],
+            "target_start": 0,
+            "targets": 0,
+        }
+        proof_obj = mp.build_membership_proof(doc, chain, True, self.stream_hash)
+        self.assertEqual(proof_obj["membership_status"], "unreached")
+        self.assertNotIn("exclusion_proof", proof_obj)
+
     def test_main_malformed_row_exits_nonzero(self):
         bad_doc = {
             "identity": [
